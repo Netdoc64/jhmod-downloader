@@ -1,0 +1,37 @@
+{
+  "format": "jhmod-paket",
+  "version": 1,
+  "id": "downloader",
+  "fassung": "0.1.0",
+  "abi": 5,
+  "titel": "Downloader",
+  "beschreibung": "Holt ein öffentliches Video oder nur seinen Ton auf diesen Rechner: YouTube, Twitch, Vimeo und viele andere Seiten. Adresse prüfen, holen, Fortschritt sehen, abbrechen. Andere Module und eine KI können es auch nutzen. Private, kostenpflichtige und kopiergeschützte Inhalte holt es nicht.",
+  "werkzeuge": ["holen_bereit", "holen_pruefen", "holen_starten", "holen_lauf_stand", "holen_abbrechen", "holen_liste"],
+  "origins": [],
+  "stufe": "sandbox",
+  "bedarf": { "arbeitsspeicher_mb": 16, "platte_mb": 1, "cpu_kerne": 0, "netz_mb_tag": 0 },
+  "braucht": [
+    { "kennung": "yt-dlp", "art": "programm", "fassung": "*", "pflicht": true, "wofuer": "Holt die Videos und ihren Ton von den Seiten." }
+  ],
+  "bietet": [
+    "downloader_bereit",
+    "downloader_pruefen",
+    "downloader_holen",
+    "downloader_lauf",
+    "downloader_abbrechen",
+    "downloader_liste"
+  ],
+  "ki": {
+    "wann": "Ein öffentliches Video oder seinen Ton auf diesen Rechner holen: Adresse prüfen, holen, Stand verfolgen, abbrechen.",
+    "anleitung": "ki.md",
+    "werkzeuge": [
+      "downloader_bereit",
+      "downloader_pruefen",
+      "downloader_holen",
+      "downloader_lauf",
+      "downloader_abbrechen",
+      "downloader_liste"
+    ]
+  },
+  "fernbedienung": { "arten": ["text", "knopf", "kachel", "formular"] }
+}

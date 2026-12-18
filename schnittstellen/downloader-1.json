@@ -1,0 +1,678 @@
+{
+  "format": "jhmod-schnittstelle",
+  "version": 1,
+  "name": "downloader/1",
+  "stand": "1.0",
+  "titel": "Downloader",
+  "zweck": "Ein öffentliches Video oder seinen Ton auf diesen Rechner holen: Adresse prüfen, holen, Stand verfolgen, abbrechen. Die Antwort nennt Dateiname, Größe und SHA-256, nie einen Pfad.",
+  "fehler": {
+    "host_fehler": "Der Host hat nicht geantwortet. Den Stand lesen, nicht blind wiederholen.",
+    "angabe_ungueltig": "Eine Angabe fehlt oder passt nicht. Die Form steht am Werkzeug.",
+    "werkzeug_unbekannt": "Dieses Werkzeug bietet das Modul nicht an.",
+    "downloader_werk_fehlt": "Die Hände des Downloaders fehlen auf diesem Rechner. Ein Mensch installiert das Kernpaket von Jihad.",
+    "downloader_werk_fehler": "Die Hände des Downloaders sind gestört. Später noch einmal.",
+    "downloader_programm_fehlt": "yt-dlp fehlt. Ein Mensch lädt es in Jihad unter „Was fehlt“.",
+    "downloader_notaus": "Der Not-Aus ist gezogen. Nur ein Mensch hebt ihn auf.",
+    "faehigkeit_fehlt": "Dem Modul fehlt eine Freigabe. Ein Mensch gibt sie am PC."
+  },
+  "werkzeuge": {
+    "downloader_bereit": {
+      "titel": "Nachsehen, ob der Downloader bereit ist",
+      "wirkung": "liest",
+      "folge": "Sagt, ob yt-dlp und ffmpeg da sind und ob der Not-Aus gezogen ist. Ändert nichts.",
+      "eingabe": {
+        "type": "object",
+        "properties": {}
+      },
+      "ausgabe": {
+        "type": "object",
+        "required": [
+          "ok",
+          "bereit",
+          "yt_dlp",
+          "ffmpeg",
+          "notaus",
+          "hinweis"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "true: es hat geklappt."
+          },
+          "bereit": {
+            "type": "boolean",
+            "description": "true: es kann geholt werden."
+          },
+          "yt_dlp": {
+            "type": "boolean",
+            "description": "yt-dlp ist da (Pflicht)."
+          },
+          "ffmpeg": {
+            "type": "boolean",
+            "description": "ffmpeg ist da (für die beste Qualität)."
+          },
+          "notaus": {
+            "type": "boolean",
+            "description": "Der Not-Aus ist gezogen."
+          },
+          "hinweis": {
+            "type": "string",
+            "description": "Ein Satz für den Menschen."
+          }
+        }
+      },
+      "fehler": {},
+      "beispiel": {
+        "eingabe": {},
+        "ausgabe": {
+          "ok": true,
+          "bereit": true,
+          "yt_dlp": true,
+          "ffmpeg": false,
+          "notaus": false,
+          "hinweis": "Bereit. Ohne ffmpeg gibt es Videos oft nur bis 720p."
+        }
+      },
+      "seit": "1.0"
+    },
+    "downloader_pruefen": {
+      "titel": "Eine Adresse prüfen, ohne zu holen",
+      "wirkung": "liest",
+      "folge": "Liest Titel, Kanal, Länge und höchste Qualität einer Videoseite. Die Seite wird dafür einmal aufgerufen; geholt wird nichts.",
+      "eingabe": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Öffentliche https-Adresse einer einzelnen Videoseite.",
+            "minLength": 9,
+            "maxLength": 2048
+          }
+        }
+      },
+      "ausgabe": {
+        "type": "object",
+        "required": [
+          "ok",
+          "titel"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "true: es hat geklappt."
+          },
+          "titel": {
+            "type": "string",
+            "description": "Titel des Videos."
+          },
+          "quelle": {
+            "type": "string",
+            "description": "Name der Seite, etwa Youtube."
+          },
+          "kanal": {
+            "type": "string",
+            "description": "Kanal oder Hochlader."
+          },
+          "dauer_s": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Länge in Sekunden."
+          },
+          "live": {
+            "type": "boolean",
+            "description": "true: ein Livestream, den der Downloader nicht holt."
+          },
+          "hoechste_hoehe": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Höchste Bildhöhe in Pixeln."
+          }
+        }
+      },
+      "fehler": {
+        "downloader_adresse_abgelehnt": "Keine öffentliche https-Adresse (etwa eine IP-Adresse, ein lokaler Name oder Zugangsdaten darin).",
+        "downloader_ytdlp_fehler": "Die Seite kennt yt-dlp nicht, oder das Video ist privat, kostenpflichtig oder geschützt.",
+        "downloader_zeit": "Die Seite hat zu lange gebraucht."
+      },
+      "beispiel": {
+        "eingabe": {
+          "url": "https://www.example.com/watch?v=abc"
+        },
+        "ausgabe": {
+          "ok": true,
+          "titel": "Ein Video",
+          "quelle": "Youtube",
+          "kanal": "Ein Kanal",
+          "dauer_s": 754,
+          "live": false,
+          "hoechste_hoehe": 1080
+        }
+      },
+      "seit": "1.0"
+    },
+    "downloader_holen": {
+      "titel": "Ein Video oder seinen Ton holen",
+      "wirkung": "aendert",
+      "folge": "Startet das Holen im Hintergrund und antwortet sofort mit der Lauf-ID. Die Datei landet im Ordner des Downloaders auf diesem Rechner.",
+      "eingabe": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Öffentliche https-Adresse einer einzelnen Videoseite.",
+            "minLength": 9,
+            "maxLength": 2048
+          },
+          "art": {
+            "type": "string",
+            "description": "video (Vorgabe) oder audio.",
+            "enum": [
+              "video",
+              "audio"
+            ]
+          },
+          "qualitaet": {
+            "type": "string",
+            "description": "Höchste Bildhöhe; beste (Vorgabe) nimmt die beste.",
+            "enum": [
+              "beste",
+              "2160",
+              "1440",
+              "1080",
+              "720",
+              "480",
+              "360"
+            ]
+          },
+          "probe": {
+            "type": "boolean",
+            "description": "true: alles prüfen, nichts starten."
+          }
+        }
+      },
+      "ausgabe": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "true: es hat geklappt."
+          },
+          "lauf": {
+            "type": "string",
+            "description": "Lauf-ID aus downloader_holen oder downloader_liste.",
+            "minLength": 3,
+            "maxLength": 11
+          },
+          "zustand": {
+            "type": "string",
+            "description": "wartet, laeuft, fertig, abgebrochen oder fehler.",
+            "enum": [
+              "wartet",
+              "laeuft",
+              "fertig",
+              "abgebrochen",
+              "fehler"
+            ]
+          },
+          "probe": {
+            "type": "boolean",
+            "description": "true: nur geprüft."
+          },
+          "wuerde_starten": {
+            "type": "boolean",
+            "description": "Bei probe: es würde starten."
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "fehler": {
+        "downloader_adresse_abgelehnt": "Keine öffentliche https-Adresse.",
+        "downloader_lauf_laeuft": "Diese Adresse wird schon geholt. Den laufenden Auftrag verfolgen.",
+        "downloader_zu_viele": "Es laufen schon so viele Aufträge, wie gleichzeitig gehen. Warten oder einen abbrechen.",
+        "downloader_args_ungueltig": "art oder qualitaet passt nicht.",
+        "downloader_ytdlp_fehler": "Die Seite kennt yt-dlp nicht, oder das Video ist privat, kostenpflichtig oder geschützt."
+      },
+      "beispiel": {
+        "eingabe": {
+          "url": "https://www.example.com/watch?v=abc",
+          "art": "video",
+          "qualitaet": "1080"
+        },
+        "ausgabe": {
+          "ok": true,
+          "lauf": "l-3",
+          "zustand": "wartet"
+        }
+      },
+      "seit": "1.0"
+    },
+    "downloader_lauf": {
+      "titel": "Stand eines Auftrags",
+      "wirkung": "liest",
+      "folge": "Zustand, Fortschritt und, wenn fertig, Dateiname, Größe und SHA-256. Ändert nichts.",
+      "eingabe": {
+        "type": "object",
+        "required": [
+          "lauf"
+        ],
+        "properties": {
+          "lauf": {
+            "type": "string",
+            "description": "Lauf-ID aus downloader_holen oder downloader_liste.",
+            "minLength": 3,
+            "maxLength": 11
+          }
+        }
+      },
+      "ausgabe": {
+        "type": "object",
+        "required": [
+          "ok",
+          "lauf",
+          "zustand",
+          "fortschritt",
+          "meldung",
+          "ergebnis",
+          "art",
+          "qualitaet",
+          "url"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "true: es hat geklappt."
+          },
+          "lauf": {
+            "type": "string",
+            "description": "Lauf-ID aus downloader_holen oder downloader_liste.",
+            "minLength": 3,
+            "maxLength": 11
+          },
+          "zustand": {
+            "type": "string",
+            "description": "wartet, laeuft, fertig, abgebrochen oder fehler.",
+            "enum": [
+              "wartet",
+              "laeuft",
+              "fertig",
+              "abgebrochen",
+              "fehler"
+            ]
+          },
+          "fortschritt": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Anteil von 0 bis 1."
+          },
+          "meldung": {
+            "type": "string",
+            "description": "Ein Satz für den Menschen."
+          },
+          "ergebnis": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Bei fertig: Datei, Größe, SHA-256, Art, Adresse. Bei fehler: code. Sonst null. Nie ein Pfad.",
+            "properties": {
+              "datei": {
+                "type": "string",
+                "description": "Dateiname im Ordner des Downloaders."
+              },
+              "groesse_bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sha256": {
+                "type": "string",
+                "description": "Prüfsumme der Datei.",
+                "minLength": 64,
+                "maxLength": 64
+              },
+              "art": {
+                "type": "string",
+                "description": "video oder audio."
+              },
+              "url": {
+                "type": "string",
+                "description": "Die geholte Adresse."
+              },
+              "code": {
+                "type": "string",
+                "description": "Grund bei fehler."
+              }
+            }
+          },
+          "art": {
+            "type": "string",
+            "description": "video oder audio."
+          },
+          "qualitaet": {
+            "type": "string",
+            "description": "Die gewählte Qualität."
+          },
+          "url": {
+            "type": "string",
+            "description": "Die Adresse des Auftrags."
+          }
+        }
+      },
+      "fehler": {
+        "lauf_fehlt": "Kein Auftrag angegeben.",
+        "downloader_lauf_unbekannt": "Diesen Auftrag gibt es nicht."
+      },
+      "beispiel": {
+        "eingabe": {
+          "lauf": "l-3"
+        },
+        "ausgabe": {
+          "ok": true,
+          "lauf": "l-3",
+          "zustand": "fertig",
+          "fortschritt": 1,
+          "meldung": "Fertig.",
+          "art": "video",
+          "qualitaet": "1080",
+          "url": "https://www.example.com/watch?v=abc",
+          "ergebnis": {
+            "datei": "Ein Video [abc].mp4",
+            "groesse_bytes": 52428800,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "art": "video",
+            "url": "https://www.example.com/watch?v=abc"
+          }
+        }
+      },
+      "seit": "1.0"
+    },
+    "downloader_abbrechen": {
+      "titel": "Einen Auftrag abbrechen",
+      "wirkung": "unumkehrbar",
+      "folge": "Bricht einen laufenden Download ab; halb Geladenes wird gelöscht. Ein fertiger Auftrag bleibt, wie er ist.",
+      "eingabe": {
+        "type": "object",
+        "required": [
+          "lauf"
+        ],
+        "properties": {
+          "lauf": {
+            "type": "string",
+            "description": "Lauf-ID aus downloader_holen oder downloader_liste.",
+            "minLength": 3,
+            "maxLength": 11
+          }
+        }
+      },
+      "ausgabe": {
+        "type": "object",
+        "required": [
+          "ok",
+          "lauf",
+          "zustand",
+          "fortschritt",
+          "meldung",
+          "ergebnis",
+          "art",
+          "qualitaet",
+          "url"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "true: es hat geklappt."
+          },
+          "lauf": {
+            "type": "string",
+            "description": "Lauf-ID aus downloader_holen oder downloader_liste.",
+            "minLength": 3,
+            "maxLength": 11
+          },
+          "zustand": {
+            "type": "string",
+            "description": "wartet, laeuft, fertig, abgebrochen oder fehler.",
+            "enum": [
+              "wartet",
+              "laeuft",
+              "fertig",
+              "abgebrochen",
+              "fehler"
+            ]
+          },
+          "fortschritt": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Anteil von 0 bis 1."
+          },
+          "meldung": {
+            "type": "string",
+            "description": "Ein Satz für den Menschen."
+          },
+          "ergebnis": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Bei fertig: Datei, Größe, SHA-256, Art, Adresse. Bei fehler: code. Sonst null. Nie ein Pfad.",
+            "properties": {
+              "datei": {
+                "type": "string",
+                "description": "Dateiname im Ordner des Downloaders."
+              },
+              "groesse_bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sha256": {
+                "type": "string",
+                "description": "Prüfsumme der Datei.",
+                "minLength": 64,
+                "maxLength": 64
+              },
+              "art": {
+                "type": "string",
+                "description": "video oder audio."
+              },
+              "url": {
+                "type": "string",
+                "description": "Die geholte Adresse."
+              },
+              "code": {
+                "type": "string",
+                "description": "Grund bei fehler."
+              }
+            }
+          },
+          "art": {
+            "type": "string",
+            "description": "video oder audio."
+          },
+          "qualitaet": {
+            "type": "string",
+            "description": "Die gewählte Qualität."
+          },
+          "url": {
+            "type": "string",
+            "description": "Die Adresse des Auftrags."
+          }
+        }
+      },
+      "fehler": {
+        "lauf_fehlt": "Kein Auftrag angegeben.",
+        "downloader_lauf_unbekannt": "Diesen Auftrag gibt es nicht."
+      },
+      "beispiel": {
+        "eingabe": {
+          "lauf": "l-4"
+        },
+        "ausgabe": {
+          "ok": true,
+          "lauf": "l-4",
+          "zustand": "abgebrochen",
+          "fortschritt": 0.4,
+          "meldung": "Abgebrochen.",
+          "ergebnis": null,
+          "art": "audio",
+          "qualitaet": "beste",
+          "url": "https://www.example.com/watch?v=def"
+        }
+      },
+      "seit": "1.0"
+    },
+    "downloader_liste": {
+      "titel": "Die letzten Aufträge",
+      "wirkung": "liest",
+      "folge": "Die letzten Aufträge, neueste zuerst, mit Zustand und Ergebnis. Ändert nichts.",
+      "eingabe": {
+        "type": "object",
+        "properties": {}
+      },
+      "ausgabe": {
+        "type": "object",
+        "required": [
+          "ok",
+          "laeufe"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "true: es hat geklappt."
+          },
+          "laeufe": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "lauf",
+                "zustand",
+                "fortschritt",
+                "meldung",
+                "ergebnis",
+                "art",
+                "qualitaet",
+                "url"
+              ],
+              "properties": {
+                "lauf": {
+                  "type": "string",
+                  "description": "Lauf-ID aus downloader_holen oder downloader_liste.",
+                  "minLength": 3,
+                  "maxLength": 11
+                },
+                "zustand": {
+                  "type": "string",
+                  "description": "wartet, laeuft, fertig, abgebrochen oder fehler.",
+                  "enum": [
+                    "wartet",
+                    "laeuft",
+                    "fertig",
+                    "abgebrochen",
+                    "fehler"
+                  ]
+                },
+                "fortschritt": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Anteil von 0 bis 1."
+                },
+                "meldung": {
+                  "type": "string",
+                  "description": "Ein Satz für den Menschen."
+                },
+                "ergebnis": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "Bei fertig: Datei, Größe, SHA-256, Art, Adresse. Bei fehler: code. Sonst null. Nie ein Pfad.",
+                  "properties": {
+                    "datei": {
+                      "type": "string",
+                      "description": "Dateiname im Ordner des Downloaders."
+                    },
+                    "groesse_bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "description": "Prüfsumme der Datei.",
+                      "minLength": 64,
+                      "maxLength": 64
+                    },
+                    "art": {
+                      "type": "string",
+                      "description": "video oder audio."
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "Die geholte Adresse."
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "Grund bei fehler."
+                    }
+                  }
+                },
+                "art": {
+                  "type": "string",
+                  "description": "video oder audio."
+                },
+                "qualitaet": {
+                  "type": "string",
+                  "description": "Die gewählte Qualität."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Die Adresse des Auftrags."
+                }
+              }
+            }
+          }
+        }
+      },
+      "fehler": {},
+      "beispiel": {
+        "eingabe": {},
+        "ausgabe": {
+          "ok": true,
+          "laeufe": [
+            {
+              "lauf": "l-3",
+              "zustand": "fertig",
+              "fortschritt": 1,
+              "meldung": "Fertig.",
+              "art": "video",
+              "qualitaet": "1080",
+              "url": "https://www.example.com/watch?v=abc",
+              "ergebnis": {
+                "datei": "Ein Video [abc].mp4",
+                "groesse_bytes": 52428800,
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "art": "video",
+                "url": "https://www.example.com/watch?v=abc"
+              }
+            }
+          ]
+        }
+      },
+      "seit": "1.0"
+    }
+  }
+}

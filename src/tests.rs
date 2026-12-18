@@ -1,0 +1,273 @@
+//! Tests gegen einen Nachbau des Hosts. Er antwortet wie die Werkzeuge holen_* und merkt sich jeden Ruf.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use jhmod_modul::angebot::ereignis_wie_host;
+use jhmod_modul::{ersatz, json, ki, Ereignis, Map, Modul, Value};
+
+use crate::werkzeuge::ANGEBOTE;
+use crate::Downloader;
+
+type Rufe = Rc<RefCell<Vec<(String, Value)>>>;
+
+/// Ein Host mit festen Antworten je Werkzeug; was fehlt, weist er ab wie ein Host ohne Freigabe.
+fn host(antworten: Vec<(&'static str, Value)>) -> Rufe {
+    let rufe: Rufe = Rc::default();
+    let r = rufe.clone();
+    ersatz::setzen(move |name, args| {
+        r.borrow_mut().push((name.to_string(), args.clone()));
+        match antworten.iter().find(|(n, _)| *n == name) {
+            Some((_, v)) => v.clone(),
+            None => json!({ "ok": false, "code": "werkzeug_nicht_freigegeben", "message": "Nicht freigegeben.",
+                "next": "Ein Mensch gibt es am PC frei." }),
+        }
+    });
+    rufe
+}
+
+fn ok(v: Value) -> Value {
+    json!({ "ok": true, "ergebnis": v })
+}
+
+fn bereit(ja: bool) -> Value {
+    ok(json!({ "bereit": ja, "yt_dlp": ja, "ffmpeg": false, "notaus": false,
+        "hinweis": if ja { "Bereit." } else { "yt-dlp fehlt. Lade es in Jihad unter „Was fehlt“." } }))
+}
+
+fn lauf(id: &str, zustand: &str) -> Value {
+    let ergebnis = match zustand {
+        "fertig" => json!({ "datei": "Ein Video [abc].mp4", "groesse_bytes": 5_242_880, "sha256": "ab".repeat(32),
+            "art": "video", "url": "https://www.example.com/watch?v=abc" }),
+        _ => Value::Null,
+    };
+    json!({ "lauf": id, "zustand": zustand, "fortschritt": 0.42, "meldung": "", "ergebnis": ergebnis,
+        "art": "video", "qualitaet": "beste", "url": "https://www.example.com/watch?v=abc" })
+}
+
+fn namen(rufe: &Rufe) -> Vec<String> {
+    rufe.borrow().iter().map(|(n, _)| n.clone()).collect()
+}
+
+fn ansicht(m: &Downloader) -> String {
+    m.ansicht().json()
+}
+
+fn formular(m: &mut Downloader, knopf: &str, url: &str) {
+    let mut werte = Map::new();
+    werte.insert("url".into(), json!(url));
+    werte.insert("qualitaet".into(), json!("1080"));
+    m.ereignis(Ereignis::Formular { id: "adresse".into(), knopf: knopf.into(), werte });
+}
+
+fn bietet(m: &mut Downloader, name: &str, args: Value) -> Value {
+    let v = ereignis_wie_host(m, json!({ "art": "eingabe", "id": name, "wert": args.to_string() }));
+    assert_eq!(v["antwort"]["werkzeug"], name);
+    v["antwort"]["wert"].clone()
+}
+
+#[test]
+fn ki_karte_gueltig() {
+    let befunde = ki::pruefen_json(include_str!("../jhmod.json"), Some(include_bytes!("../ki.md")));
+    assert!(befunde.is_empty(), "{befunde:?}");
+}
+
+#[test]
+fn angebote_wie_manifest_und_schnittstelle() {
+    let manifest: Value = include_str!("../jhmod.json").parse().unwrap();
+    let schnittstelle: Value = include_str!("../schnittstellen/downloader-1.json").parse().unwrap();
+    let bietet: Vec<&str> = manifest["bietet"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    let werkzeuge: Vec<&str> = manifest["werkzeuge"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    assert_eq!(bietet, ANGEBOTE.iter().map(|(n, _)| *n).collect::<Vec<_>>());
+    assert_eq!(werkzeuge, ANGEBOTE.iter().map(|(_, h)| *h).collect::<Vec<_>>());
+    let mut beschrieben: Vec<&str> =
+        schnittstelle["werkzeuge"].as_object().unwrap().keys().map(String::as_str).collect();
+    let mut b = bietet.clone();
+    beschrieben.sort_unstable();
+    b.sort_unstable();
+    assert_eq!(beschrieben, b);
+    assert!(manifest["braucht"].as_array().unwrap().iter().any(|b| b["kennung"] == "yt-dlp" && b["pflicht"] == true));
+}
+
+#[test]
+fn holen_reicht_nur_bekannte_felder_weiter() {
+    let rufe = host(vec![("holen_starten", ok(json!({ "lauf": "l-1", "zustand": "wartet" })))]);
+    let mut m = Downloader::neu();
+    let a = bietet(
+        &mut m,
+        "downloader_holen",
+        json!({ "url": " https://www.example.com/watch?v=abc ", "art": "audio", "cookies": "geheim", "exec": "x", "probe": true }),
+    );
+    assert_eq!(a, json!({ "ok": true, "lauf": "l-1", "zustand": "wartet" }));
+    let (name, args) = rufe.borrow()[0].clone();
+    assert_eq!(name, "holen_starten");
+    assert_eq!(args, json!({ "url": "https://www.example.com/watch?v=abc", "art": "audio", "probe": true }));
+}
+
+#[test]
+fn ohne_angabe_kein_ruf() {
+    let rufe = host(vec![]);
+    let mut m = Downloader::neu();
+    assert_eq!(bietet(&mut m, "downloader_holen", json!({}))["code"], "angabe_ungueltig");
+    assert_eq!(bietet(&mut m, "downloader_abbrechen", json!({}))["code"], "lauf_fehlt");
+    let lang = format!("https://www.example.com/{}", "a".repeat(3000));
+    assert_eq!(bietet(&mut m, "downloader_pruefen", json!({ "url": lang }))["code"], "angabe_ungueltig");
+    assert_eq!(bietet(&mut m, "downloader_loeschen", json!({}))["code"], "werkzeug_unbekannt");
+    assert!(rufe.borrow().is_empty());
+}
+
+#[test]
+fn abweisung_kommt_mit_ausweg_durch() {
+    host(vec![(
+        "holen_pruefen",
+        json!({ "ok": false, "code": "downloader_adresse_abgelehnt", "message": "Nur öffentliche Adressen.",
+            "next": "Eine https-Adresse einer Videoseite nehmen." }),
+    )]);
+    let mut m = Downloader::neu();
+    let a = bietet(&mut m, "downloader_pruefen", json!({ "url": "https://127.0.0.1/x" }));
+    assert_eq!(a["ok"], false);
+    assert_eq!(a["code"], "downloader_adresse_abgelehnt");
+    assert_eq!(a["next"], "Eine https-Adresse einer Videoseite nehmen.");
+}
+
+#[test]
+fn ohne_host_ein_fehler_mit_ausweg() {
+    ersatz::entfernen();
+    let mut m = Downloader::neu();
+    let a = bietet(&mut m, "downloader_liste", json!({}));
+    assert_eq!(a["code"], "host_fehler");
+    assert!(a["next"].as_str().unwrap().contains("downloader_liste"));
+}
+
+#[test]
+fn nicht_bereit_zeigt_den_weg() {
+    host(vec![("holen_bereit", bereit(false)), ("holen_liste", ok(json!({ "laeufe": [] })))]);
+    let mut m = Downloader::neu();
+    m.ereignis(Ereignis::Start);
+    let v = ansicht(&m);
+    assert!(v.contains("yt-dlp fehlt"), "{v}");
+    assert!(v.contains("Noch einmal prüfen"));
+    assert!(v.contains("Noch nichts geholt"));
+}
+
+#[test]
+fn ohne_freigabe_sagt_die_ansicht_warum() {
+    host(vec![]);
+    let mut m = Downloader::neu();
+    m.ereignis(Ereignis::Start);
+    let v = ansicht(&m);
+    assert!(v.contains("Ein Mensch gibt es am PC frei."), "{v}");
+}
+
+#[test]
+fn leere_adresse_antwortet_ohne_ruf() {
+    let rufe = host(vec![]);
+    let mut m = Downloader::neu();
+    formular(&mut m, "video", "  ");
+    assert!(ansicht(&m).contains("Trag zuerst die Adresse"));
+    formular(&mut m, "pruefen", "");
+    assert!(rufe.borrow().is_empty());
+}
+
+#[test]
+fn pruefen_zeigt_die_angaben() {
+    host(vec![(
+        "holen_pruefen",
+        ok(json!({ "titel": "Ein Video", "quelle": "Youtube", "kanal": "Ein Kanal", "dauer_s": 3725, "live": false,
+            "hoechste_hoehe": 1080 })),
+    )]);
+    let mut m = Downloader::neu();
+    formular(&mut m, "pruefen", "https://www.example.com/watch?v=abc");
+    let v = ansicht(&m);
+    for t in ["Geprüft: „Ein Video“", "Youtube", "1:02:05", "1080p"] {
+        assert!(v.contains(t), "{t} fehlt in {v}");
+    }
+}
+
+#[test]
+fn holen_zeigt_den_auftrag_und_abbrechen() {
+    let rufe = host(vec![
+        ("holen_starten", ok(json!({ "lauf": "l-7", "zustand": "wartet" }))),
+        ("holen_liste", ok(json!({ "laeufe": [lauf("l-7", "laeuft")] }))),
+    ]);
+    let mut m = Downloader::neu();
+    formular(&mut m, "video", "https://www.example.com/watch?v=abc");
+    let v = ansicht(&m);
+    assert!(v.contains("Auftrag l-7"), "{v}");
+    assert!(v.contains("42 %"));
+    assert!(v.contains("abbrechen:l-7"));
+    let (_, args) = rufe.borrow()[0].clone();
+    assert_eq!(args, json!({ "url": "https://www.example.com/watch?v=abc", "art": "video", "qualitaet": "1080" }));
+    // Solange etwas lädt, liest jeder Takt den Stand neu.
+    m.ereignis(Ereignis::Takt);
+    assert_eq!(namen(&rufe).iter().filter(|n| *n == "holen_liste").count(), 2);
+}
+
+#[test]
+fn doppelt_holen_sagt_es_freundlich() {
+    host(vec![
+        (
+            "holen_starten",
+            json!({ "ok": false, "code": "downloader_lauf_laeuft", "message": "Läuft schon.", "next": "Auftrag l-2 verfolgen." }),
+        ),
+        ("holen_liste", ok(json!({ "laeufe": [lauf("l-2", "laeuft")] }))),
+    ]);
+    let mut m = Downloader::neu();
+    formular(&mut m, "audio", "https://www.example.com/watch?v=abc");
+    assert!(ansicht(&m).contains("Diese Adresse wird schon geholt. Auftrag l-2 verfolgen."));
+}
+
+#[test]
+fn abbrechen_meldet_was_geschah() {
+    host(vec![
+        ("holen_abbrechen", ok(lauf("l-1", "fertig"))),
+        ("holen_liste", ok(json!({ "laeufe": [lauf("l-1", "fertig")] }))),
+    ]);
+    let mut m = Downloader::neu();
+    m.ereignis(Ereignis::Knopf { id: "abbrechen:l-1".into() });
+    let v = ansicht(&m);
+    assert!(v.contains("war schon zu Ende"), "{v}");
+    assert!(v.contains("Ein Video [abc].mp4"));
+    assert!(v.contains("5,0 MB"));
+    assert!(!v.contains("abbrechen:l-1"), "fertig hat keinen Abbrechen-Knopf");
+
+    host(vec![("holen_abbrechen", ok(lauf("l-1", "abgebrochen"))), ("holen_liste", ok(json!({ "laeufe": [] })))]);
+    m.ereignis(Ereignis::Knopf { id: "abbrechen:l-1".into() });
+    assert!(ansicht(&m).contains("Auftrag l-1 ist abgebrochen."));
+}
+
+#[test]
+fn jeder_knopf_antwortet() {
+    host(vec![("holen_bereit", bereit(true)), ("holen_liste", ok(json!({ "laeufe": [] })))]);
+    let mut m = Downloader::neu();
+    m.ereignis(Ereignis::Knopf { id: "auffrischen".into() });
+    assert!(ansicht(&m).contains("Neu geladen."));
+    m.ereignis(Ereignis::Knopf { id: "gibt-es-nicht".into() });
+    assert!(ansicht(&m).contains("älteren Stand"));
+    m.ereignis(Ereignis::Knopf { id: "abbrechen:".into() });
+    assert!(ansicht(&m).contains("älteren Stand"));
+}
+
+#[test]
+fn meldung_verschwindet_wenn_nichts_laeuft() {
+    host(vec![("holen_bereit", bereit(true)), ("holen_liste", ok(json!({ "laeufe": [] })))]);
+    let mut m = Downloader::neu();
+    m.ereignis(Ereignis::Knopf { id: "auffrischen".into() });
+    for _ in 0..10 {
+        m.ereignis(Ereignis::Takt);
+    }
+    assert!(!ansicht(&m).contains("Neu geladen."));
+}
+
+#[test]
+fn keine_id_doppelt() {
+    host(vec![("holen_bereit", bereit(false)), ("holen_liste", ok(json!({ "laeufe": [lauf("l-1", "laeuft")] })))]);
+    let mut m = Downloader::neu();
+    m.ereignis(Ereignis::Start);
+    let v = ansicht(&m);
+    for id in ["auffrischen", "bereit_pruefen", "abbrechen:l-1", "adresse"] {
+        assert_eq!(v.matches(&format!("\"id\":\"{id}\"")).count(), 1, "{id} in {v}");
+    }
+    m.ereignis(Ereignis::Knopf { id: "bereit_pruefen".into() });
+    assert!(ansicht(&m).contains("yt-dlp fehlt"));
+}

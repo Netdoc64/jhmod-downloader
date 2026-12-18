@@ -1,0 +1,7 @@
+{
+  "hinweis": "Grenzen und feste Werte des Moduls. Die Grenzen des Holens selbst (Größe, Zeit, Anzahl, erlaubte Adressen) hält das Werk; holen_grenzen nennt sie. urlMaxZeichen folgt dem Werk. laeufeAnsicht: so viele Aufträge zeigt die Ansicht. meldungTakte: so viele Takte (je 3 Sekunden) bleibt eine Meldung stehen, solange nichts läuft.",
+  "urlMaxZeichen": 2048,
+  "laeufeAnsicht": 8,
+  "meldungTakte": 5,
+  "titelZeichen": 70
+}
