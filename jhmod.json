@@ -9,6 +9,7 @@
   "werkzeuge": ["holen_bereit", "holen_pruefen", "holen_starten", "holen_lauf_stand", "holen_abbrechen", "holen_liste"],
   "origins": [],
   "stufe": "sandbox",
+  "job": { "klasse": "kurz" },
   "bedarf": { "arbeitsspeicher_mb": 16, "platte_mb": 1, "cpu_kerne": 0, "netz_mb_tag": 0 },
   "braucht": [
     { "kennung": "yt-dlp", "art": "programm", "fassung": "*", "pflicht": true, "wofuer": "Holt die Videos und ihren Ton von den Seiten." }
