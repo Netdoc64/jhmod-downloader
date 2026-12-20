@@ -5,6 +5,7 @@
 //! Dateiname, Größe und Prüfsumme. Ein Mensch gibt die Werkzeuge frei und lädt yt-dlp; vorher weist der Host ab, und das
 //! Modul zeigt dessen Satz.
 
+mod oberflaeche;
 #[cfg(test)]
 mod tests;
 mod werkzeuge;
@@ -37,6 +38,10 @@ pub struct Downloader {
     laeufe_nein: Option<Nein>,
     meldung: Option<(Ton, String)>,
     meldung_takte: u64,
+    /// Laufende Nummer der Meldung: ihre Kennung im Baukasten (`meldung-<nr>`).
+    meldung_nr: u64,
+    /// Höchste Ansicht, die der Host zeichnet (Ereignis `schirm`); 0 = unbekannt.
+    schirm: u32,
 }
 
 fn kurz(t: &str, n: usize) -> String {
@@ -77,11 +82,14 @@ impl Downloader {
             laeufe_nein: None,
             meldung: None,
             meldung_takte: 0,
+            meldung_nr: 0,
+            schirm: 0,
         }
     }
 
     fn sagen(&mut self, ton: Ton, t: impl Into<String>) {
         self.meldung = Some((ton, t.into()));
+        self.meldung_nr += 1;
         self.meldung_takte = self.g.meldung_takte;
     }
 
@@ -322,6 +330,10 @@ impl Default for Downloader {
 
 impl Modul for Downloader {
     fn ereignis(&mut self, e: Ereignis) {
+        if let Some(f) = jhmod_modul::werkbank::schirm(&e) {
+            self.schirm = f;
+            return;
+        }
         match e {
             Ereignis::Start => {
                 self.bereit_lesen();
@@ -354,6 +366,10 @@ impl Modul for Downloader {
             Ereignis::Knopf { id } => self.knopf(&id),
             _ => {}
         }
+    }
+
+    fn oberflaeche(&self) -> Option<jhmod_modul::baukasten::Oberflaeche> {
+        self.oberflaeche_bauen()
     }
 
     fn ansicht(&self) -> Ansicht {

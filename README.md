@@ -19,6 +19,11 @@ einen Download abbrechen. Eine KI und andere Module können dasselbe über die A
 
 Die Form jedes Angebots steht in [`schnittstellen/downloader-1.json`](schnittstellen/downloader-1.json).
 
+Die Ansicht: Nennt der Host Ansicht 11 (Baukasten), zeichnet [`src/oberflaeche.rs`](src/oberflaeche.rs) einen Kopf
+mit der Bereitschaft und „Neu laden“, die Aufträge als Tabelle mit Stand, Größe und „Abbrechen“ je laufendem Auftrag,
+einen Fortschrittsbalken je offenem Auftrag, einen Leerzustand mit dem nächsten Schritt und Meldungen als Toast.
+Ältere Hosts bekommen die bisherige Ansicht mit Kacheln.
+
 ## Was es nicht kann
 
 - Private, kostenpflichtige und kopiergeschützte Inhalte holen. Cookies und Anmeldungen nimmt es nicht an.

@@ -348,3 +348,75 @@ fn keine_id_doppelt() {
     m.ereignis(Ereignis::Knopf { id: "bereit_pruefen".into() });
     assert!(ansicht(&m).contains("yt-dlp fehlt"));
 }
+
+// ---- Ansicht 11: Baukasten ----
+
+fn schirm(m: &mut Downloader, fassung: u32) {
+    m.ereignis(Ereignis::aus_json(json!({ "art": "schirm", "ansicht": fassung })));
+}
+
+fn oberflaeche(m: &Downloader) -> Value {
+    let v = jhmod_modul::baukasten::__wert(m);
+    assert!(v["ansicht"].as_u64().unwrap() >= 11, "{v}");
+    v
+}
+
+fn tabelle(v: &Value) -> Value {
+    v["inhalt"].as_array().unwrap().iter().find(|e| e["id"] == "auftraege").expect("tabelle").clone()
+}
+
+#[test]
+fn ohne_schirm_11_bleibt_die_ansicht() {
+    host(vec![("holen_bereit", bereit(true)), ("holen_liste", ok(json!({ "laeufe": [lauf("l-1", "fertig")] })))]);
+    let mut m = Downloader::neu();
+    m.ereignis(Ereignis::Start);
+    schirm(&mut m, 10);
+    assert!(m.oberflaeche().is_none());
+    assert!(jhmod_modul::baukasten::__wert(&m).to_string().contains("lauf:l-1"), "Kacheln wie bisher");
+}
+
+#[test]
+fn baukasten_auftraege_als_tabelle_mit_fortschritt_und_abbrechen() {
+    host(vec![
+        ("holen_bereit", bereit(true)),
+        ("holen_liste", ok(json!({ "laeufe": [lauf("l-7", "laeuft"), lauf("l-1", "fertig")] }))),
+    ]);
+    let mut m = Downloader::neu();
+    m.ereignis(Ereignis::Start);
+    schirm(&mut m, 11);
+    let v = oberflaeche(&m);
+    assert_eq!(v["kopf"]["titel"], "Downloader");
+    assert_eq!(v["kopf"]["aktionen"][0]["id"], "auffrischen");
+    assert_eq!(v["kopf"]["abzeichen"][0]["text"], "Bereit, ohne ffmpeg");
+    let t = tabelle(&v);
+    assert_eq!(t["zeilen"][0]["id"], "l-7");
+    assert_eq!(t["zeilen"][0]["zellen"][2]["text"], "Lädt, 42 %");
+    assert_eq!(t["zeilen"][0]["aktionen"][0]["id"], "abbrechen:l-7");
+    assert_eq!(t["zeilen"][0]["aktionen"][0]["stil"], "gefahr");
+    assert!(t["zeilen"][1]["aktionen"].as_array().is_none_or(|a| a.is_empty()), "Fertiges bricht man nicht ab");
+    assert_eq!(t["zeilen"][1]["zellen"][3]["text"], "5,0 MB");
+    assert!(v["inhalt"].as_array().unwrap().iter().any(|e| e["art"] == "fortschritt"), "Fortschritt der offenen");
+    assert!(!v.to_string().contains("lauf:l-"), "keine Kacheln mehr");
+}
+
+#[test]
+fn baukasten_leer_und_toasts_mit_neuer_kennung() {
+    host(vec![("holen_bereit", bereit(false)), ("holen_liste", ok(json!({ "laeufe": [] })))]);
+    let mut m = Downloader::neu();
+    m.ereignis(Ereignis::Start);
+    schirm(&mut m, 11);
+    let v = oberflaeche(&m);
+    assert_eq!(v["kopf"]["abzeichen"][0]["text"], "Nicht bereit");
+    assert_eq!(tabelle(&v)["leer"]["titel"], "Noch nichts geholt");
+    m.ereignis(Ereignis::Knopf { id: "auffrischen".into() });
+    let erste = oberflaeche(&m)["meldungen"][0].clone();
+    assert_eq!(erste["ton"], "ok");
+    assert!(erste.get("bleibt").is_none(), "eine Erfolgsmeldung verschwindet von selbst: {erste}");
+    m.ereignis(Ereignis::Knopf { id: "auffrischen".into() });
+    let zweite = oberflaeche(&m)["meldungen"][0]["id"].clone();
+    assert_ne!(erste["id"], zweite, "derselbe Satz nach neuem Klick zeigt sich neu");
+    // Für die Prüfung der Shell von Jihad (engine/jhmod/display/shell/ansicht.mjs pruefen()).
+    if let Ok(p) = std::env::var("DOWNLOADER_OBERFLAECHE") {
+        std::fs::write(p, Value::Array(vec![oberflaeche(&m)]).to_string()).unwrap();
+    }
+}
