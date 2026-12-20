@@ -2,9 +2,9 @@
   "format": "jhmod-schnittstelle",
   "version": 1,
   "name": "downloader/1",
-  "stand": "1.0",
+  "stand": "1.1",
   "titel": "Downloader",
-  "zweck": "Ein öffentliches Video oder seinen Ton auf diesen Rechner holen: Adresse prüfen, holen, Stand verfolgen, abbrechen. Die Antwort nennt Dateiname, Größe und SHA-256, nie einen Pfad.",
+  "zweck": "Ein öffentliches Video oder seinen Ton auf diesen Rechner holen: Adresse prüfen, Kapitel und Meistgesehen-Kurve lesen, einen Kanal oder eine Playlist auflisten, holen, Stand verfolgen, abbrechen. Die Antwort nennt Dateiname, Größe und SHA-256, nie einen Pfad.",
   "fehler": {
     "host_fehler": "Der Host hat nicht geantwortet. Den Stand lesen, nicht blind wiederholen.",
     "angabe_ungueltig": "Eine Angabe fehlt oder passt nicht. Die Form steht am Werkzeug.",
@@ -158,6 +158,349 @@
         }
       },
       "seit": "1.0"
+    },
+    "downloader_metadaten": {
+      "titel": "Kapitel und Meistgesehen-Kurve eines Videos",
+      "wirkung": "liest",
+      "folge": "Liest wie downloader_pruefen Titel, Kanal und Länge und dazu die Kapitel und die Meistgesehen-Kurve (YouTube „Meistgesehen“). Die Seite wird einmal aufgerufen; geholt wird nichts. Fehlt etwas, ist es leer, und hinweise sagt warum.",
+      "eingabe": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Öffentliche https-Adresse einer einzelnen Videoseite.",
+            "minLength": 9,
+            "maxLength": 2048
+          }
+        }
+      },
+      "ausgabe": {
+        "type": "object",
+        "required": [
+          "ok",
+          "kapitel",
+          "heatmap",
+          "hinweise"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "true: es hat geklappt."
+          },
+          "titel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Titel des Videos."
+          },
+          "kanal": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Kanal oder Hochlader."
+          },
+          "dauer_s": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Länge in Sekunden."
+          },
+          "kapitel": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "von_ms",
+                "bis_ms",
+                "titel"
+              ],
+              "properties": {
+                "von_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Beginn in Millisekunden."
+                },
+                "bis_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Ende in Millisekunden, nach dem Beginn."
+                },
+                "titel": {
+                  "type": "string",
+                  "description": "Titel des Kapitels, Daten der Seite."
+                }
+              }
+            },
+            "description": "Kapitel, nach Beginn sortiert; leer, wenn das Video keine hat."
+          },
+          "heatmap": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "von_ms",
+                "bis_ms",
+                "wert"
+              ],
+              "properties": {
+                "von_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Beginn in Millisekunden."
+                },
+                "bis_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Ende in Millisekunden, nach dem Beginn."
+                },
+                "wert": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Wie oft diese Stelle gesehen wird, 1 = am meisten."
+                }
+              }
+            },
+            "description": "Meistgesehen-Kurve; leer bei Videos mit wenig Aufrufen oder Seiten ohne Kurve."
+          },
+          "hinweise": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ein Satz je fehlendem Feld, für Mensch und KI."
+          }
+        }
+      },
+      "fehler": {
+        "downloader_adresse_abgelehnt": "Keine öffentliche https-Adresse.",
+        "downloader_ytdlp_fehler": "Die Seite kennt yt-dlp nicht, oder das Video ist privat, kostenpflichtig oder geschützt.",
+        "downloader_zeit": "Die Seite hat zu lange gebraucht."
+      },
+      "beispiel": {
+        "eingabe": {
+          "url": "https://www.example.com/watch?v=abc"
+        },
+        "ausgabe": {
+          "ok": true,
+          "titel": "Ein Video",
+          "kanal": "Ein Kanal",
+          "dauer_s": 754,
+          "kapitel": [
+            {
+              "von_ms": 0,
+              "bis_ms": 95000,
+              "titel": "Einleitung"
+            },
+            {
+              "von_ms": 95000,
+              "bis_ms": 754000,
+              "titel": "Hauptteil"
+            }
+          ],
+          "heatmap": [
+            {
+              "von_ms": 0,
+              "bis_ms": 7540,
+              "wert": 0.31
+            },
+            {
+              "von_ms": 7540,
+              "bis_ms": 15080,
+              "wert": 1.0
+            }
+          ],
+          "hinweise": []
+        }
+      },
+      "seit": "1.1"
+    },
+    "downloader_quelle_liste": {
+      "titel": "Einen Kanal oder eine Playlist auflisten",
+      "wirkung": "liest",
+      "folge": "Listet die Videos eines öffentlichen Kanals oder einer Playlist flach auf: Kennung, Titel, Länge, Datum, Adresse. Die Seite der Liste wird einmal aufgerufen; keine einzelne Videoseite, geholt wird nichts.",
+      "eingabe": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Öffentliche https-Adresse eines Kanals oder einer Playlist, etwa …/@name/videos.",
+            "minLength": 9,
+            "maxLength": 2048
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Höchstens so viele Einträge (Vorgabe 50)."
+          }
+        }
+      },
+      "ausgabe": {
+        "type": "object",
+        "required": [
+          "ok",
+          "anzahl",
+          "abgeschnitten",
+          "eintraege",
+          "hinweise"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "true: es hat geklappt."
+          },
+          "titel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Titel der Liste."
+          },
+          "kanal": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Kanal der Liste."
+          },
+          "kennung": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Kennung der Liste bei der Seite."
+          },
+          "gesamt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "So viele Einträge nennt die Seite, wenn sie es sagt."
+          },
+          "anzahl": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "So viele Einträge stehen hier."
+          },
+          "abgeschnitten": {
+            "type": "boolean",
+            "description": "true: es kann mehr geben, als max erlaubt."
+          },
+          "eintraege": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "kennung",
+                "url",
+                "art"
+              ],
+              "properties": {
+                "kennung": {
+                  "type": "string",
+                  "description": "Kennung des Videos bei der Seite; bleibt gleich, gut zum Vergleichen."
+                },
+                "titel": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Titel, Daten der Seite."
+                },
+                "dauer_s": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "description": "Länge in Sekunden."
+                },
+                "datum": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Tag der Veröffentlichung JJJJ-MM-TT; die flache Liste nennt ihn nicht immer."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Adresse für downloader_holen oder downloader_metadaten."
+                },
+                "art": {
+                  "type": "string",
+                  "enum": [
+                    "video",
+                    "liste"
+                  ],
+                  "description": "video, oder liste für einen Reiter eines Kanals."
+                }
+              }
+            }
+          },
+          "hinweise": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Sätze zu Lücken: abgeschnitten, ohne Datum, Reiter, verworfene Einträge."
+          }
+        }
+      },
+      "fehler": {
+        "downloader_adresse_abgelehnt": "Keine öffentliche https-Adresse.",
+        "downloader_args_ungueltig": "max passt nicht zur Grenze.",
+        "downloader_ytdlp_fehler": "Die Seite kennt yt-dlp nicht, oder die Liste ist privat.",
+        "downloader_zeit": "Die Seite hat zu lange gebraucht."
+      },
+      "beispiel": {
+        "eingabe": {
+          "url": "https://www.example.com/@kanal/videos",
+          "max": 2
+        },
+        "ausgabe": {
+          "ok": true,
+          "titel": "Ein Kanal - Videos",
+          "kanal": "Ein Kanal",
+          "kennung": "UC1",
+          "gesamt": 40,
+          "anzahl": 2,
+          "abgeschnitten": true,
+          "eintraege": [
+            {
+              "kennung": "abc",
+              "titel": "Neuestes Video",
+              "dauer_s": 754,
+              "datum": "2026-12-19",
+              "url": "https://www.example.com/watch?v=abc",
+              "art": "video"
+            },
+            {
+              "kennung": "def",
+              "titel": "Davor",
+              "dauer_s": 61,
+              "datum": null,
+              "url": "https://www.example.com/watch?v=def",
+              "art": "video"
+            }
+          ],
+          "hinweise": [
+            "Die Liste endet bei 2 Eintraegen (Grenze `max`); es kann mehr geben."
+          ]
+        }
+      },
+      "seit": "1.1"
     },
     "downloader_holen": {
       "titel": "Ein Video oder seinen Ton holen",

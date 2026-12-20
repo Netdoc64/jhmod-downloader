@@ -67,9 +67,11 @@ pub fn hand(name: &str, args: &Value) -> Result<Value, Nein> {
 }
 
 /// Die Angebote und das Werkzeug, das jedes ruft. Dieselbe Liste steht in jhmod.json (bietet) und in der Schnittstelle.
-pub const ANGEBOTE: [(&str, &str); 6] = [
+pub const ANGEBOTE: [(&str, &str); 8] = [
     ("downloader_bereit", "holen_bereit"),
     ("downloader_pruefen", "holen_pruefen"),
+    ("downloader_metadaten", "holen_pruefen"),
+    ("downloader_quelle_liste", "holen_liste_quelle"),
     ("downloader_holen", "holen_starten"),
     ("downloader_lauf", "holen_lauf_stand"),
     ("downloader_abbrechen", "holen_abbrechen"),
@@ -92,7 +94,10 @@ fn text<'a>(args: &'a Value, k: &str) -> Option<&'a str> {
 /// Nur die Felder, die das Angebot kennt; alles andere fällt weg, damit niemand am Modul vorbei Schalter des Werks setzt.
 fn auswahl(g: &Grenzen, name: &str, args: &Value) -> Result<Value, Nein> {
     let url = || -> Result<Value, Nein> {
-        let u = text(args, "url").ok_or_else(|| angabe("url fehlt: die https-Adresse einer einzelnen Videoseite."))?;
+        let u = text(args, "url").ok_or_else(|| match name {
+            "downloader_quelle_liste" => angabe("url fehlt: die https-Adresse eines Kanals oder einer Playlist."),
+            _ => angabe("url fehlt: die https-Adresse einer einzelnen Videoseite."),
+        })?;
         if u.chars().count() > g.url_max_zeichen {
             return Err(angabe(format!("url ist länger als {} Zeichen.", g.url_max_zeichen)));
         }
@@ -109,7 +114,16 @@ fn auswahl(g: &Grenzen, name: &str, args: &Value) -> Result<Value, Nein> {
     };
     Ok(match name {
         "downloader_bereit" | "downloader_liste" => json!({}),
-        "downloader_pruefen" => json!({ "url": url()? }),
+        "downloader_pruefen" | "downloader_metadaten" => json!({ "url": url()? }),
+        "downloader_quelle_liste" => {
+            let mut a = json!({ "url": url()? });
+            match &args["max"] {
+                Value::Null => {}
+                m if m.as_u64().is_some_and(|n| n >= 1) => a["max"] = m.clone(),
+                _ => return Err(angabe("max muss eine ganze Zahl ab 1 sein; die Obergrenze nennt holen_grenzen.")),
+            }
+            a
+        }
         "downloader_holen" => {
             let mut a = json!({ "url": url()? });
             for k in ["art", "qualitaet"] {
@@ -127,6 +141,24 @@ fn auswahl(g: &Grenzen, name: &str, args: &Value) -> Result<Value, Nein> {
     })
 }
 
+/// Ein Host vor Kapiteln und Meistgesehen-Kurve liefert die Felder nicht: dann stehen sie leer da, mit einem Satz, warum.
+pub const HOST_OHNE_METADATEN: &str =
+    "Der Host liefert noch keine Kapitel und keine Meistgesehen-Kurve. Ein Mensch aktualisiert das Kernpaket von Jihad.";
+
+fn metadaten_vervollstaendigen(m: &mut jhmod_modul::Map<String, Value>) {
+    let fehlt = !m.contains_key("kapitel") || !m.contains_key("heatmap");
+    for k in ["kapitel", "heatmap", "hinweise"] {
+        if !m.get(k).is_some_and(Value::is_array) {
+            m.insert(k.into(), json!([]));
+        }
+    }
+    if fehlt {
+        if let Some(Value::Array(h)) = m.get_mut("hinweise") {
+            h.push(json!(HOST_OHNE_METADATEN));
+        }
+    }
+}
+
 /// Verarbeitet einen Ruf: Name und Argumente hinein, `{ok:…}` heraus.
 pub fn rufen(g: &Grenzen, name: &str, args: &Value) -> Value {
     let Some((_, hand_name)) = ANGEBOTE.iter().find(|(n, _)| *n == name) else {
@@ -135,6 +167,9 @@ pub fn rufen(g: &Grenzen, name: &str, args: &Value) -> Value {
     let r = auswahl(g, name, args).and_then(|a| hand(hand_name, &a));
     match r {
         Ok(Value::Object(mut m)) => {
+            if name == "downloader_metadaten" {
+                metadaten_vervollstaendigen(&mut m);
+            }
             m.insert("ok".into(), json!(true));
             Value::Object(m)
         }

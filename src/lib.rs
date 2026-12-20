@@ -239,6 +239,24 @@ impl Downloader {
         if let Some(h) = p["hoechste_hoehe"].as_u64() {
             fakten.push(("Höchste Qualität".into(), format!("{h}p")));
         }
+        if let Some(k) = p["kapitel"].as_array() {
+            let t = match k.len() {
+                0 => "keine".to_string(),
+                n => format!("{n}"),
+            };
+            fakten.push(("Kapitel".into(), t));
+        }
+        if let Some(h) = p["heatmap"].as_array() {
+            let t = match h
+                .iter()
+                .filter_map(|x| Some((x["von_ms"].as_u64()?, x["wert"].as_f64()?)))
+                .max_by(|a, b| a.1.total_cmp(&b.1))
+            {
+                Some((von, _)) => format!("Spitze bei {}", dauer(von / 1000)),
+                None => "fehlt".to_string(),
+            };
+            fakten.push(("Meistgesehen".into(), t));
+        }
         let mut marken = Vec::new();
         if p["live"] == true {
             marken.push(marke("Live: geht nicht", Ton::Warnung));

@@ -79,7 +79,16 @@ fn angebote_wie_manifest_und_schnittstelle() {
     let bietet: Vec<&str> = manifest["bietet"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
     let werkzeuge: Vec<&str> = manifest["werkzeuge"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
     assert_eq!(bietet, ANGEBOTE.iter().map(|(n, _)| *n).collect::<Vec<_>>());
-    assert_eq!(werkzeuge, ANGEBOTE.iter().map(|(_, h)| *h).collect::<Vec<_>>());
+    let mut haende: Vec<&str> = Vec::new();
+    for (_, h) in ANGEBOTE {
+        if !haende.contains(&h) {
+            haende.push(h);
+        }
+    }
+    let mut w = werkzeuge.clone();
+    w.sort_unstable();
+    haende.sort_unstable();
+    assert_eq!(w, haende);
     let mut beschrieben: Vec<&str> =
         schnittstelle["werkzeuge"].as_object().unwrap().keys().map(String::as_str).collect();
     let mut b = bietet.clone();
@@ -102,6 +111,64 @@ fn holen_reicht_nur_bekannte_felder_weiter() {
     let (name, args) = rufe.borrow()[0].clone();
     assert_eq!(name, "holen_starten");
     assert_eq!(args, json!({ "url": "https://www.example.com/watch?v=abc", "art": "audio", "probe": true }));
+}
+
+#[test]
+fn metadaten_mit_kapitel_und_kurve() {
+    let rufe = host(vec![(
+        "holen_pruefen",
+        ok(
+            json!({ "titel": "Ein Video", "dauer_s": 60, "kapitel": [{ "von_ms": 0, "bis_ms": 60000, "titel": "Alles" }],
+            "heatmap": [{ "von_ms": 0, "bis_ms": 6000, "wert": 1.0 }], "hinweise": [] }),
+        ),
+    )]);
+    let mut m = Downloader::neu();
+    let a = bietet(&mut m, "downloader_metadaten", json!({ "url": "https://www.example.com/watch?v=abc", "x": 1 }));
+    assert_eq!(a["ok"], true);
+    assert_eq!(a["kapitel"][0]["titel"], "Alles");
+    assert_eq!(a["heatmap"][0]["wert"], 1.0);
+    assert_eq!(a["hinweise"], json!([]));
+    assert_eq!(
+        rufe.borrow()[0],
+        ("holen_pruefen".to_string(), json!({ "url": "https://www.example.com/watch?v=abc" }))
+    );
+}
+
+#[test]
+fn metadaten_von_altem_host_leer_mit_hinweis() {
+    host(vec![("holen_pruefen", ok(json!({ "titel": "Ein Video", "dauer_s": 60 })))]);
+    let mut m = Downloader::neu();
+    let a = bietet(&mut m, "downloader_metadaten", json!({ "url": "https://www.example.com/watch?v=abc" }));
+    assert_eq!(a["kapitel"], json!([]));
+    assert_eq!(a["heatmap"], json!([]));
+    assert_eq!(a["hinweise"], json!([crate::werkzeuge::HOST_OHNE_METADATEN]));
+}
+
+#[test]
+fn quelle_liste_reicht_url_und_max() {
+    let rufe = host(vec![(
+        "holen_liste_quelle",
+        ok(json!({ "titel": "Kanal", "anzahl": 1, "abgeschnitten": false, "hinweise": [],
+            "eintraege": [{ "kennung": "a", "titel": "A", "dauer_s": 61, "datum": "2026-12-01",
+                "url": "https://www.example.com/watch?v=a", "art": "video" }] })),
+    )]);
+    let mut m = Downloader::neu();
+    let a = bietet(
+        &mut m,
+        "downloader_quelle_liste",
+        json!({ "url": "https://www.example.com/@kanal", "max": 5, "cookies": "nein" }),
+    );
+    assert_eq!(a["eintraege"][0]["kennung"], "a");
+    assert_eq!(
+        rufe.borrow()[0],
+        ("holen_liste_quelle".to_string(), json!({ "url": "https://www.example.com/@kanal", "max": 5 }))
+    );
+    for schlecht in [json!(0), json!("5"), json!(-1), json!(1.5)] {
+        let n =
+            bietet(&mut m, "downloader_quelle_liste", json!({ "url": "https://www.example.com/@k", "max": schlecht }));
+        assert_eq!(n["code"], "angabe_ungueltig", "{n}");
+    }
+    assert_eq!(rufe.borrow().len(), 1);
 }
 
 #[test]
@@ -180,6 +247,16 @@ fn pruefen_zeigt_die_angaben() {
     formular(&mut m, "pruefen", "https://www.example.com/watch?v=abc");
     let v = ansicht(&m);
     for t in ["Geprüft: „Ein Video“", "Youtube", "1:02:05", "1080p"] {
+        assert!(v.contains(t), "{t} fehlt in {v}");
+    }
+    host(vec![(
+        "holen_pruefen",
+        ok(json!({ "titel": "Ein Video", "dauer_s": 300, "kapitel": [{ "von_ms": 0, "bis_ms": 1, "titel": "a" }],
+            "heatmap": [{ "von_ms": 0, "bis_ms": 6000, "wert": 0.2 }, { "von_ms": 125000, "bis_ms": 131000, "wert": 1.0 }] })),
+    )]);
+    formular(&mut m, "pruefen", "https://www.example.com/watch?v=abc");
+    let v = ansicht(&m);
+    for t in ["Kapitel", "Spitze bei 2:05"] {
         assert!(v.contains(t), "{t} fehlt in {v}");
     }
 }
