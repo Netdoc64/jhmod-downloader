@@ -9,6 +9,7 @@ mod oberflaeche;
 #[cfg(test)]
 mod tests;
 mod werkzeuge;
+mod widget;
 
 use jhmod_modul::ansicht::{feld, formular, hinweis, knopf, marke, text, Ansicht, Feldtyp, Kachel, Ton};
 use jhmod_modul::{angebot, jhmod_ki, jhmod_modul, json, Ereignis, Modul, Value};
@@ -42,6 +43,8 @@ pub struct Downloader {
     meldung_nr: u64,
     /// Höchste Ansicht, die der Host zeichnet (Ereignis `schirm`); 0 = unbekannt.
     schirm: u32,
+    /// Diese Sitzung zeigt nur das Widget (Ansicht 13, widget.rs): liest, startet und bricht nichts ab.
+    nur_widget: bool,
 }
 
 fn kurz(t: &str, n: usize) -> String {
@@ -84,6 +87,7 @@ impl Downloader {
             meldung_takte: 0,
             meldung_nr: 0,
             schirm: 0,
+            nur_widget: false,
         }
     }
 
@@ -330,6 +334,16 @@ impl Default for Downloader {
 
 impl Modul for Downloader {
     fn ereignis(&mut self, e: Ereignis) {
+        // Widget-Sitzung: nur lesen, was das Widget zeigt; Knöpfe und Eingaben gehören der großen Sitzung.
+        if jhmod_modul::widget::anfrage(&e).is_some() {
+            self.nur_widget = true;
+            self.bereit_lesen();
+            self.liste_lesen();
+            return;
+        }
+        if self.nur_widget {
+            return;
+        }
         if let Some(f) = jhmod_modul::werkbank::schirm(&e) {
             self.schirm = f;
             return;
@@ -366,6 +380,10 @@ impl Modul for Downloader {
             Ereignis::Knopf { id } => self.knopf(&id),
             _ => {}
         }
+    }
+
+    fn widget(&self, g: jhmod_modul::widget::Groesse) -> Option<jhmod_modul::widget::Widget> {
+        Some(widget::widget(self, g))
     }
 
     fn oberflaeche(&self) -> Option<jhmod_modul::baukasten::Oberflaeche> {

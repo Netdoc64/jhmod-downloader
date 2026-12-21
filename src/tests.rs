@@ -420,3 +420,42 @@ fn baukasten_leer_und_toasts_mit_neuer_kennung() {
         std::fs::write(p, Value::Array(vec![oberflaeche(&m)]).to_string()).unwrap();
     }
 }
+
+fn widget_wert(m: &Downloader, g: jhmod_modul::widget::Groesse) -> Value {
+    m.widget(g).expect("Widget").wert()
+}
+
+#[test]
+fn widget_liest_nur_und_zeigt_was_laedt() {
+    use jhmod_modul::widget::Groesse;
+    let rufe = host(vec![
+        ("holen_bereit", bereit(true)),
+        ("holen_liste", ok(json!({ "laeufe": [lauf("l1", "laeuft"), lauf("l2", "fertig")] }))),
+    ]);
+    let mut m = Downloader::neu();
+    m.ereignis(Ereignis::Anderes(json!({ "art": "widget", "groesse": "2x2" })));
+    assert_eq!(namen(&rufe), ["holen_bereit", "holen_liste"]);
+    for g in Groesse::ALLE {
+        let w = widget_wert(&m, g);
+        assert_eq!(w["widget"]["groesse"], g.name(), "{w}");
+        let n = w["inhalt"].as_array().unwrap().len();
+        assert!(n >= 1 && n <= g.elemente_max(), "{g:?}: {n} Elemente");
+        assert!(w.to_string().contains("1 Download läuft"), "{w}");
+    }
+    assert!(widget_wert(&m, Groesse::Klein).to_string().contains("42 %"));
+    assert!(widget_wert(&m, Groesse::Gross).to_string().contains("w-lauf:l1"));
+    // Die Widget-Sitzung bricht nichts ab und startet nichts, auch nicht auf einen Knopf.
+    m.ereignis(Ereignis::Knopf { id: "abbrechen:l1".into() });
+    m.ereignis(Ereignis::Takt);
+    assert_eq!(namen(&rufe), ["holen_bereit", "holen_liste"]);
+}
+
+#[test]
+fn widget_zeigt_den_satz_des_hosts_wenn_nicht_bereit() {
+    use jhmod_modul::widget::Groesse;
+    host(vec![("holen_bereit", bereit(false)), ("holen_liste", ok(json!({ "laeufe": [] })))]);
+    let mut m = Downloader::neu();
+    m.ereignis(Ereignis::Anderes(json!({ "art": "widget", "groesse": "1x1" })));
+    let w = widget_wert(&m, Groesse::Klein).to_string();
+    assert!(w.contains("yt-dlp fehlt"), "{w}");
+}
