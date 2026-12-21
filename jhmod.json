@@ -2,7 +2,7 @@
   "format": "jhmod-paket",
   "version": 1,
   "id": "downloader",
-  "fassung": "0.3.0",
+  "fassung": "0.4.0",
   "abi": 5,
   "titel": "Downloader",
   "beschreibung": "Holt ein öffentliches Video oder nur seinen Ton auf diesen Rechner: YouTube, Twitch, Vimeo und viele andere Seiten. Adresse prüfen, Kapitel und Meistgesehen-Kurve lesen, einen Kanal auflisten, holen, Fortschritt sehen, abbrechen. Andere Module und eine KI können es auch nutzen. Private, kostenpflichtige und kopiergeschützte Inhalte holt es nicht.",
@@ -38,5 +38,6 @@
       "downloader_liste"
     ]
   },
+  "widget": { "groessen": ["1x1", "2x1", "2x2"], "vorgabe": "2x1" },
   "fernbedienung": { "arten": ["text", "knopf", "kachel", "formular"] }
 }
