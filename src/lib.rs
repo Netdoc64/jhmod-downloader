@@ -128,12 +128,20 @@ impl Downloader {
         }
         match hand("holen_pruefen", &json!({ "url": self.url })) {
             Ok(v) => {
-                let titel = v["titel"].as_str().unwrap_or("ohne Titel").to_string();
+                let titel = kurz(v["titel"].as_str().unwrap_or("ohne Titel"), self.g.titel_zeichen);
+                let live = v["live"] == true;
                 self.pruefung = Some(v);
-                self.sagen(
-                    Ton::Ok,
-                    format!("Geprüft: „{}“. Du kannst es jetzt holen.", kurz(&titel, self.g.titel_zeichen)),
-                );
+                if live {
+                    self.sagen(
+                        Ton::Warnung,
+                        format!(
+                            "„{titel}“ ist ein Livestream. Den kann der Downloader nicht holen. \
+                             Gibt es später eine Aufzeichnung, prüf die Adresse dann noch einmal."
+                        ),
+                    );
+                } else {
+                    self.sagen(Ton::Ok, format!("Geprüft: „{titel}“. Du kannst es jetzt holen."));
+                }
             }
             Err(n) => {
                 self.pruefung = None;

@@ -459,3 +459,13 @@ fn widget_zeigt_den_satz_des_hosts_wenn_nicht_bereit() {
     let w = widget_wert(&m, Groesse::Klein).to_string();
     assert!(w.contains("yt-dlp fehlt"), "{w}");
 }
+
+#[test]
+fn livestream_wird_nicht_zum_holen_angeboten() {
+    host(vec![("holen_pruefen", ok(json!({ "titel": "Gerade live", "live": true })))]);
+    let mut m = Downloader::neu();
+    formular(&mut m, "pruefen", "https://www.example.com/watch?v=abc");
+    let v = ansicht(&m);
+    assert!(v.contains("Live: geht nicht") && v.contains("„Gerade live“ ist ein Livestream."), "{v}");
+    assert!(!v.contains("Du kannst es jetzt holen"), "{v}");
+}
