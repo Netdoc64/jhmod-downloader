@@ -2,7 +2,7 @@
   "format": "jhmod-schnittstelle",
   "version": 1,
   "name": "downloader/1",
-  "stand": "1.1",
+  "stand": "1.2",
   "titel": "Downloader",
   "zweck": "Ein öffentliches Video oder seinen Ton auf diesen Rechner holen: Adresse prüfen, Kapitel und Meistgesehen-Kurve lesen, einen Kanal oder eine Playlist auflisten, holen, Stand verfolgen, abbrechen. Die Antwort nennt Dateiname, Größe und SHA-256, nie einen Pfad.",
   "fehler": {
@@ -325,7 +325,7 @@
     "downloader_quelle_liste": {
       "titel": "Einen Kanal oder eine Playlist auflisten",
       "wirkung": "liest",
-      "folge": "Listet die Videos eines öffentlichen Kanals oder einer Playlist flach auf: Kennung, Titel, Länge, Datum, Adresse. Die Seite der Liste wird einmal aufgerufen; keine einzelne Videoseite, geholt wird nichts.",
+      "folge": "Listet die Videos eines öffentlichen Kanals oder einer Playlist flach auf: Kennung, Titel, Länge, Datum, Aufrufe, Adresse. Die Seite der Liste wird einmal aufgerufen; keine einzelne Videoseite, geholt wird nichts.",
       "eingabe": {
         "type": "object",
         "required": [
@@ -434,6 +434,21 @@
                   ],
                   "description": "Tag der Veröffentlichung JJJJ-MM-TT; die flache Liste nennt ihn nicht immer."
                 },
+                "datum_etwa": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Ungefährer Tag JJJJ-MM-TT, wenn die Seite nur etwas wie „vor 2 Monaten“ nennt; sonst null. Ab Stand 1.2, ein älterer Host liefert es nicht."
+                },
+                "aufrufe": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "description": "Aufrufe, wie die Liste sie zeigt (oft gerundet); null, wenn die Seite keine nennt. Ab Stand 1.2, ein älterer Host liefert es nicht."
+                },
                 "url": {
                   "type": "string",
                   "description": "Adresse für downloader_holen oder downloader_metadaten."
@@ -454,7 +469,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Sätze zu Lücken: abgeschnitten, ohne Datum, Reiter, verworfene Einträge."
+            "description": "Sätze zu Lücken: abgeschnitten, ohne Datum, ohne Aufrufe, Reiter, verworfene Einträge."
           }
         }
       },
@@ -482,7 +497,9 @@
               "kennung": "abc",
               "titel": "Neuestes Video",
               "dauer_s": 754,
-              "datum": "2026-12-19",
+              "datum": null,
+              "datum_etwa": "2026-12-19",
+              "aufrufe": 12000,
               "url": "https://www.example.com/watch?v=abc",
               "art": "video"
             },
@@ -491,6 +508,8 @@
               "titel": "Davor",
               "dauer_s": 61,
               "datum": null,
+              "datum_etwa": null,
+              "aufrufe": null,
               "url": "https://www.example.com/watch?v=def",
               "art": "video"
             }
