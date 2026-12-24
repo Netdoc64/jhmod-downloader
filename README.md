@@ -11,7 +11,7 @@ einen Download abbrechen. Eine KI und andere Module können dasselbe über die A
 | `downloader_bereit` | sagt, ob yt-dlp und ffmpeg da sind | `holen_bereit` |
 | `downloader_pruefen` | Titel, Kanal, Länge, höchste Qualität, ohne zu holen | `holen_pruefen` |
 | `downloader_metadaten` | dazu Kapitel und Meistgesehen-Kurve (leer mit Hinweis, wenn sie fehlen), ohne zu holen | `holen_pruefen` |
-| `downloader_quelle_liste` | Kanal oder Playlist flach auflisten: Kennung, Titel, Länge, Datum, Adresse | `holen_liste_quelle` |
+| `downloader_quelle_liste` | Kanal oder Playlist flach auflisten: Kennung, Titel, Länge, Datum (oft nur ungefähr), Aufrufe, Adresse | `holen_liste_quelle` |
 | `downloader_holen` | Video oder Ton holen, im Hintergrund | `holen_starten` |
 | `downloader_lauf` | Stand eines Auftrags; fertig mit Dateiname, Größe, SHA-256 | `holen_lauf_stand` |
 | `downloader_abbrechen` | Download abbrechen, halb Geladenes löschen | `holen_abbrechen` |

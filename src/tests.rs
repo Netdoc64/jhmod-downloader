@@ -149,8 +149,8 @@ fn quelle_liste_reicht_url_und_max() {
     let rufe = host(vec![(
         "holen_liste_quelle",
         ok(json!({ "titel": "Kanal", "anzahl": 1, "abgeschnitten": false, "hinweise": [],
-            "eintraege": [{ "kennung": "a", "titel": "A", "dauer_s": 61, "datum": "2026-12-01",
-                "url": "https://www.example.com/watch?v=a", "art": "video" }] })),
+            "eintraege": [{ "kennung": "a", "titel": "A", "dauer_s": 61, "datum": null,
+                "datum_etwa": "2026-12-01", "aufrufe": 12000, "url": "https://www.example.com/watch?v=a", "art": "video" }] })),
     )]);
     let mut m = Downloader::neu();
     let a = bietet(
@@ -159,6 +159,9 @@ fn quelle_liste_reicht_url_und_max() {
         json!({ "url": "https://www.example.com/@kanal", "max": 5, "cookies": "nein" }),
     );
     assert_eq!(a["eintraege"][0]["kennung"], "a");
+    // Aufrufe und ungefähres Datum (Stand 1.2) kommen unverändert durch.
+    assert_eq!(a["eintraege"][0]["aufrufe"], 12000);
+    assert_eq!(a["eintraege"][0]["datum_etwa"], "2026-12-01");
     assert_eq!(
         rufe.borrow()[0],
         ("holen_liste_quelle".to_string(), json!({ "url": "https://www.example.com/@kanal", "max": 5 }))
